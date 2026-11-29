@@ -5,19 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore le pipeline de l’agent SQL et ses traces d’exécution.">
   <title>Studio de l’agent SQL</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=header-glow">
   <script src="demo.js" defer></script>
   <script src="../runs/studio-index.js" defer></script>
   <script src="syntax.js" defer></script>
   <script src="studio.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar explorer-topbar">
     <a class="brand" href="index.html" aria-label="Studio de l’agent SQL">
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
       <span>Studio</span>
     </a>
     <div class="top-actions">
+      <a class="screen-switch" href="rapport.html">Demander un rapport <span aria-hidden="true">↗</span></a>
       <select id="trace-picker" class="button trace-picker" aria-label="Charger une trace">
         <option value="default">Trace par défaut</option>
         <optgroup id="trace-options" label="Traces disponibles" hidden></optgroup>

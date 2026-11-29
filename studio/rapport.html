@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demander un rapport · Studio</title>
+  <link rel="stylesheet" href="style.css?v=header-glow">
+  <link rel="stylesheet" href="rapport.css">
+  <script src="rapport.js" defer></script>
+</head>
+<body class="report-page">
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Studio</span>
+    </a>
+    <a class="screen-switch" href="index.html">Explorer le pipeline <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="report-main">
+    <div class="report-intro" id="report-intro">
+      <h1>Générer un rapport</h1>
+      <p>Posez une question vis à vis de la base donnée pour que l'agent se charge de produire un rapport</p>
+      <p class="report-dataset">La base couvre les commandes de la marketplace brésilienne Olist de 2016 à 2018, avec les produits, les clients, les vendeurs, les paiements, les délais de livraison et les avis.</p>
+    </div>
+
+    <section class="report-result" id="report-result" aria-label="Demande en cours ou terminée" hidden>
+      <p class="report-question" id="report-question"></p>
+      <div class="report-answer">
+        <div class="report-progress">
+          <span class="report-loader" id="report-loader" aria-hidden="true" hidden></span>
+          <p id="report-status" role="status"></p>
+        </div>
+        <a class="report-download" id="report-download" download="rapport.pdf" hidden>Télécharger le PDF</a>
+      </div>
+    </section>
+
+    <section class="report-suggestions" id="report-suggestions" aria-labelledby="suggestions-title">
+      <h2 id="suggestions-title">Questions à essayer</h2>
+      <div class="report-suggestion-list">
+        <button type="button" disabled>Comment les ventes ont-elles évolué mois par mois en 2017&nbsp;?</button>
+        <button type="button" disabled>Quels États ont reçu le plus de commandes en 2017&nbsp;?</button>
+        <button type="button" disabled>Les retards de livraison sont-ils associés à de moins bonnes notes en 2017&nbsp;?</button>
+        <button type="button" disabled>Quels moyens de paiement ont été les plus utilisés en 2017&nbsp;?</button>
+      </div>
+    </section>
+
+    <form class="report-form" id="report-form" method="post">
+      <label for="report-input">Ta demande</label>
+      <textarea id="report-input" rows="3" required maxlength="4000"></textarea>
+      <div class="report-actions">
+        <button class="report-submit" id="report-submit" type="submit" disabled>Générer le rapport <span aria-hidden="true">↑</span></button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

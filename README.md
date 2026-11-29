@@ -42,6 +42,22 @@ par défaut. Le projet met à jour le catalogue après chaque exécution. Rechar
 le Studio pour voir les nouveaux rapports. Le menu permet aussi d’importer
 un fichier seul. Le Studio relit ces traces localement dans le navigateur.
 
+### Demander un rapport dans le Studio
+
+Sous Windows, double-clique sur [Lancer-Studio.bat](Lancer-Studio.bat) pour ouvrir
+la page de demande. Garde la fenêtre du serveur ouverte pendant l’utilisation.
+
+Depuis la racine du projet, avec la base et le fichier `.env` prêts, démarre le serveur local.
+
+```powershell
+uv run --locked --env-file .env python scripts/serve_studio.py
+```
+
+Ouvre [Demander un rapport](http://127.0.0.1:8765/studio/rapport.html), saisis ta question
+et télécharge le PDF obtenu. Chaque envoi lance la commande `report` avec ses réglages
+par défaut et utilise uniquement le texte de la demande en cours. Les traces restent
+disponibles dans l’explorateur du Studio.
+
 ## Générer un rapport
 
 Ouvre un terminal à la racine du projet, dans le dossier qui contient ce README.

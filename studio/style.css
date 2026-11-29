@@ -55,6 +55,61 @@ button:focus-visible, a:focus-visible, select:focus-visible {
   background: transparent; font-size: .875rem; white-space: nowrap;
 }
 .quiet-button:hover { background: var(--surface-up); }
+
+.screen-switch {
+  --switch-fill: #16231f;
+  --switch-edge: #416c5f;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 17px;
+  border-radius: 12px;
+  background: var(--switch-edge);
+  box-shadow: 0 0 10px #6bdcbf24;
+  color: #e6fff7;
+  font-size: .9rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.screen-switch::before,
+.screen-switch::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.screen-switch::before {
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  background: conic-gradient(var(--switch-edge) 0% 64%, var(--green) 79%,
+    #d5fff2 87%, var(--switch-edge) 98%);
+  transform: translate(-50%, -50%);
+  animation: switch-glow 3.2s linear infinite;
+}
+
+.screen-switch::after {
+  z-index: -1;
+  inset: 2px;
+  border-radius: 10px;
+  background: var(--switch-fill);
+}
+
+.screen-switch span { color: var(--green); font-size: 1.06em; }
+.screen-switch:hover {
+  --switch-fill: #20352e;
+  --switch-edge: #558b7b;
+  box-shadow: 0 0 14px #6bdcbf44;
+}
+
 .trace-picker { max-width: min(55vw, 285px); cursor: pointer; background: var(--surface-active); color: var(--text); border-color: var(--line-strong); }
 .trace-picker:hover { border-color: var(--muted); }
 
@@ -302,6 +357,8 @@ h1 { margin-bottom: 8px; font-size: clamp(1.75rem, 3vw, 2.45rem); font-weight: 6
 }
 @media (max-width: 690px) {
   .topbar { padding: 8px 4%; }
+  .explorer-topbar { flex-wrap: wrap; gap: 8px; }
+  .explorer-topbar .top-actions { flex-wrap: wrap; }
   main { padding: 19px 4% 0; }
   .top-actions { gap: 5px; }
   .quiet-button, .button { padding-inline: 7px; }
@@ -317,4 +374,8 @@ h1 { margin-bottom: 8px; font-size: clamp(1.75rem, 3vw, 2.45rem); font-weight: 6
 }
 @media (prefers-reduced-motion: no-preference) {
   button, .button { transition: background-color .15s ease, border-color .15s ease; }
+}
+
+@keyframes switch-glow {
+  to { transform: translate(-50%, -50%) rotate(1turn); }
 }
