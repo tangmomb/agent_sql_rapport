@@ -1,0 +1,33 @@
+name: Deploy to Contabo
+
+on:
+  push:
+    branches: [master]
+
+permissions: {}
+
+concurrency:
+  group: contabo-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CONTABO_TARGET: ${{ secrets.CONTABO_TARGET }}
+      CONTABO_SSH_KEY: ${{ secrets.CONTABO_SSH_KEY }}
+      CONTABO_KNOWN_HOSTS: ${{ secrets.CONTABO_KNOWN_HOSTS }}
+    steps:
+      - name: Deploy commit on the VPS
+        shell: bash
+        run: |
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$CONTABO_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$CONTABO_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=5 \
+            -- "$CONTABO_TARGET" "deploy $GITHUB_SHA"
