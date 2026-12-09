@@ -21,13 +21,7 @@ from sql_report_agent.llm.base import (
     ToolSpec,
 )
 from sql_report_agent.store import ResultStore
-from sql_report_agent.tools.charts import (
-    IONIS_BACKGROUND,
-    IONIS_CHART_RED,
-    TEAL,
-    ChartError,
-    ChartStore,
-)
+from sql_report_agent.tools.charts import ChartError, ChartStore
 from sql_report_agent.tools.postgres import PostgresTools
 from sql_report_agent.tools.registry import (
     Tool,
@@ -37,33 +31,12 @@ from sql_report_agent.tools.registry import (
     sql_tools,
 )
 from sql_report_agent.tools.report import REFERENCE, PreparedReport, ReportError
-from sql_report_agent.tools.sql import SqlToolError, SqlTools
+from sql_report_agent.tools.sql import SqlToolError
 from sql_report_agent.tracing import RunTrace
 
 RunStatus = Literal["completed", "step_limit", "model_error", "data_review_failed"]
 ReviseReport = Callable[[str], PreparedReport | None]
 FinalizeReport = Callable[[PreparedReport, Path, ReviseReport], PreparedReport]
-
-SYSTEM_PROMPT = """Tu es un analyste SQL qui travaille sur la base SQLite Olist.
-Cette base couvre les commandes passées de 2016 à 2018 sur une place de marché
-brésilienne, avec les articles, les vendeurs, les paiements, les livraisons et
-les avis clients.
-Réponds dans la langue de la demande. Consulte list_tables et describe_table
-au besoin pour choisir les tables, le grain d'analyse et les filtres.
-
-Règles métier Olist :
-- Pour les ventes livrées, filtre orders.order_status = 'delivered'. Les montants
-  sont en BRL. Précise si tu mesures le prix des articles, le port ou les paiements.
-- Plusieurs articles, vendeurs, paiements et avis peuvent correspondre à une
-  commande. Au grain commande, agrège chaque source avant de les joindre.
-  Pour pondérer les avis par commande, moyenne d'abord les notes par commande.
-  Au grain vendeur, précise comment les montants lui sont attribués.
-- Même une commande livrée peut avoir une date de livraison manquante.
-  Pour le délai réel, filtre les dates NULL et calcule la différence des
-  julianday entre livraison client et achat. Les dates ISO sont sans fuseau.
-- Pour compter les acheteurs distincts, utilise customers.customer_unique_id.
-- Utilise products_en pour les catégories traduites. Certaines traductions
-  sont manquantes. Déduplique geolocation par préfixe postal avant jointure."""
 
 RAG_IONIS_CONTEXT = """Tu es un analyste SQL qui travaille sur la base PostgreSQL rag_ionis.
 Elle couvre des vidéos YouTube, leur audience, leurs intervenants, leurs
@@ -174,7 +147,7 @@ class AnalysisAgent:
         self,
         client: LLMClient,
         *,
-        sql: SqlTools | PostgresTools | None = None,
+        sql: PostgresTools,
         runs_dir: Path = Path("runs"),
         max_steps: int = 12,
         pricing: TokenPricing | None = None,
@@ -182,7 +155,7 @@ class AnalysisAgent:
         if max_steps < 1:
             raise ValueError("Le nombre maximal d'étapes doit être positif.")
         self.client = client
-        self.sql = sql if sql is not None else SqlTools()
+        self.sql = sql
         self.runs_dir = runs_dir
         self.max_steps = max_steps
         self.pricing = pricing
@@ -236,19 +209,14 @@ class AnalysisAgent:
         )
         store = ResultStore()
         registered = sql_tools(self.sql, store)
-        is_postgres = isinstance(self.sql, PostgresTools)
         if report_mode:
-            charts = ChartStore(
-                trace.path.parent / "charts",
-                store,
-                accent=IONIS_CHART_RED if is_postgres else TEAL,
-                background=IONIS_BACKGROUND if is_postgres else "white",
-            )
+            charts = ChartStore(trace.path.parent / "charts", store)
             registered += report_tools(store, charts)
         tools = {tool.spec.name: tool for tool in registered}
         instructions = REPORT_INSTRUCTIONS if report_mode else ANALYSIS_INSTRUCTIONS
-        source = RAG_IONIS_CONTEXT if is_postgres else SYSTEM_PROMPT
-        system_message = Message("system", f"{source}\n\n{SQL_INSTRUCTIONS}\n{instructions}")
+        system_message = Message(
+            "system", f"{RAG_IONIS_CONTEXT}\n\n{SQL_INSTRUCTIONS}\n{instructions}"
+        )
         user_message = Message("user", question)
         history: list[Message] = [user_message]
         usages: list[TokenUsage] = []
@@ -262,7 +230,7 @@ class AnalysisAgent:
         trace.write(
             "run_start",
             question=question,
-            database="rag_ionis" if is_postgres else "olist",
+            database="rag_ionis",
             max_steps=self.max_steps,
             pricing=asdict(self.pricing) if self.pricing else None,
             report_mode=report_mode,

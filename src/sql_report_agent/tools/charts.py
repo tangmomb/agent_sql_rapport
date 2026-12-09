@@ -17,7 +17,6 @@ POINT_LIMITS = {"bar": 16, "line": 4_000, "scatter": 10_000, "pie": 10}
 INK = "#182c3d"
 MUTED = "#5b6f7c"
 GRID = "#e3e9eb"
-TEAL = "#167f7a"
 IONIS_CHART_RED = "#ba252b"
 IONIS_BACKGROUND = "#fcfaf7"
 VALUE_LABEL_LIMIT = 10
@@ -43,8 +42,8 @@ class ChartStore:
         directory: Path,
         results: ResultStore,
         *,
-        accent: str = TEAL,
-        background: str = "white",
+        accent: str = IONIS_CHART_RED,
+        background: str = IONIS_BACKGROUND,
     ) -> None:
         self.directory = directory
         self.results = results
@@ -139,7 +138,7 @@ def _draw_chart(
     points: list[tuple[SqlValue, SqlValue]],
     *,
     accent: str,
-    background: str = "white",
+    background: str = IONIS_BACKGROUND,
 ) -> None:
     from matplotlib import rc_context
 

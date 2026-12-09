@@ -97,9 +97,6 @@ def report(argv: Sequence[str] | None = None) -> None:
         default=DEFAULT_CONSTRUCT_MODEL,
         help="Modèle de Construct (par défaut, %(default)s).",
     )
-    parser.add_argument(
-        "--db", type=Path, help="Fichier SQLite pour reproduire les rapports Olist."
-    )
     parser.add_argument("--runs-dir", type=Path, default=Path("runs"))
     parser.add_argument(
         "--max-steps", type=int, default=12, help="Nombre maximal de tours avant relecture."
@@ -126,14 +123,9 @@ def report(argv: Sequence[str] | None = None) -> None:
         env_file = Path(".env")
         if env_file.is_file():
             load_env_file(env_file)
-        sql = resources.enter_context(report_database(args.db))
-        if args.db is None:
-            sql.list_tables()
-        renderer = (
-            PdfRenderer(source="Données rag_ionis", theme="ionis")
-            if args.db is None
-            else PdfRenderer()
-        )
+        sql = resources.enter_context(report_database())
+        sql.list_tables()
+        renderer = PdfRenderer()
         client = construct_client(args.model)
         judge: RunScopedClient | None = None
         if args.review_pdf or args.review_data:

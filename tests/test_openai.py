@@ -7,6 +7,7 @@ import pytest
 
 from sql_report_agent.cli import report
 from sql_report_agent.llm import openai
+from sql_report_agent.tools.postgres import PostgresTools
 
 
 def _function(call_id: str, name: str, **arguments: object) -> dict[str, object]:
@@ -30,12 +31,13 @@ def _text(answer: str) -> dict[str, object]:
 
 @pytest.mark.parametrize("model_override", [None, openai.SOL_MODEL])
 def test_openai_runs_all_three_roles_through_responses(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, model_override: str | None
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    model_override: str | None,
+    postgres: PostgresTools,
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
-    db = tmp_path / "test.db"
-    db.touch()
     pdf = tmp_path / "report.pdf"
     runs = tmp_path / "runs"
     payloads = []
@@ -111,8 +113,6 @@ def test_openai_runs_all_three_roles_through_responses(
     report(
         [
             "Compte.",
-            "--db",
-            str(db),
             "--out",
             str(pdf),
             "--runs-dir",

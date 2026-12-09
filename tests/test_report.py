@@ -10,8 +10,9 @@ from sql_report_agent.llm.base import ChatResponse, Message, ToolCall
 from sql_report_agent.render.pdf import PdfRenderer
 from sql_report_agent.store import ResultStore
 from sql_report_agent.tools.charts import CHART_TYPES, ChartError, ChartStore
+from sql_report_agent.tools.postgres import PostgresTools
 from sql_report_agent.tools.report import NumberCheck, ReportError, prepare_report
-from sql_report_agent.tools.sql import SqlResult, SqlTools
+from sql_report_agent.tools.sql import SqlResult
 
 
 @pytest.fixture
@@ -180,7 +181,7 @@ def test_pdf_embeds_chart_displays_prose_as_text_and_marks_warnings(
     text = "\n".join(page.extract_text() for page in pdf.pages)
     assert "Comparaison <données>" in text
     assert '<img src="file:///local.txt">' in text
-    assert sum(len(page.images) for page in pdf.pages) == 1
+    assert sum(len(page.images) for page in pdf.pages) == 2
     assert "Chiffres à vérifier" in text
     assert "Synthèse (999)" in text
     assert "3500" in text and "Ponctuel" in text
@@ -188,7 +189,7 @@ def test_pdf_embeds_chart_displays_prose_as_text_and_marks_warnings(
 
 
 def test_pdf_creation(tmp_path: Path, report_data: tuple[ResultStore, ChartStore]) -> None:
-    renderer = PdfRenderer(source="Données rag_ionis", theme="ionis")
+    renderer = PdfRenderer()
     results, _ = report_data
     table_id = results.add(
         SqlResult(
@@ -232,7 +233,9 @@ def test_pdf_creation(tmp_path: Path, report_data: tuple[ResultStore, ChartStore
     assert "50 premières lignes sur 60." in page_text[-1]
 
 
-def test_agent_retries_invalid_report_and_stops_on_valid_tool_call(tmp_path: Path) -> None:
+def test_agent_retries_invalid_report_and_stops_on_valid_tool_call(
+    tmp_path: Path, postgres: PostgresTools
+) -> None:
     from collections.abc import Sequence
 
     from sql_report_agent.llm.base import ToolSpec
@@ -274,9 +277,7 @@ def test_agent_retries_invalid_report_and_stops_on_valid_tool_call(tmp_path: Pat
             return ChatResponse(Message("assistant", tool_calls=(call,)))
 
     client = ReportClient()
-    database = tmp_path / "test.db"
-    database.touch()
-    result = AnalysisAgent(client, sql=SqlTools(database), runs_dir=tmp_path).run_report("Analyse.")
+    result = AnalysisAgent(client, sql=postgres, runs_dir=tmp_path).run_report("Analyse.")
     assert result.status == "completed" and result.report is not None
     assert result.report.summary == "Total de 42."
     assert result.steps == client.calls == 5

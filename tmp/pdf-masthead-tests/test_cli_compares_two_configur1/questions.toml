@@ -1,4 +1,0 @@
-[[case]]
-id="sample"
-question="Compte les lignes."
-sql="SELECT COUNT(*) AS n FROM sample"

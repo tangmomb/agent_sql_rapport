@@ -162,7 +162,7 @@ class PostgresTools:
             return description
 
     def run_sql(self, query: str) -> SqlResult:
-        validate_query(query, dialect="postgres")
+        validate_query(query)
         with self._connect() as db, db.cursor(name="report_result") as cursor:
             cursor.itersize = 32
             cursor.execute(query)

@@ -8,6 +8,7 @@ from pypdf import PdfReader
 
 from sql_report_agent.cli import report
 from sql_report_agent.llm import mistral
+from sql_report_agent.tools.postgres import PostgresTools
 
 MONTHS = "SELECT 'avril' AS mois, 7.86 AS taux UNION ALL SELECT 'novembre', 14.31"
 CONTROL = f"WITH mois AS ({MONTHS}) SELECT mois, taux FROM mois ORDER BY taux DESC LIMIT 1"
@@ -40,12 +41,13 @@ def _draft(call_id: str, reference: str) -> dict[str, object]:
 
 
 @pytest.mark.parametrize("valid_evidence", [True, False])
-def test_data_review_corrects_with_real_sql_before_pdf_or_blocks_unproven_issues(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, valid_evidence: bool
+def test_data_review_corrects_using_sql_before_pdf_or_blocks_unproven_issues(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    valid_evidence: bool,
+    postgres: PostgresTools,
 ) -> None:
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
-    database = tmp_path / "test.db"
-    database.touch()
     output = tmp_path / "rapport.pdf"
     runs = tmp_path / "runs"
     construct_turns = data_turns = visual_turns = 0
@@ -105,8 +107,6 @@ def test_data_review_corrects_with_real_sql_before_pdf_or_blocks_unproven_issues
         "Analyse les retards.",
         "--model",
         mistral.DEFAULT_MODEL,
-        "--db",
-        str(database),
         "--out",
         str(output),
         "--runs-dir",

@@ -9,6 +9,7 @@ import pytest
 from sql_report_agent.agent.loop import AnalysisAgent
 from sql_report_agent.llm import mistral
 from sql_report_agent.llm.base import LLMError, Message, TokenUsage, ToolCall, ToolSpec
+from sql_report_agent.tools.postgres import PostgresTools
 from sql_report_agent.tracing import replay_run
 
 
@@ -109,7 +110,7 @@ def test_mistral_reads_text_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("http_error", [False, True])
 def test_run_traces_exact_mistral_request(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, http_error: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, http_error: bool, postgres: PostgresTools
 ) -> None:
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
     sent = []
@@ -123,7 +124,7 @@ def test_run_traces_exact_mistral_request(
 
     monkeypatch.setattr(mistral, "urlopen", send)
     client = mistral.MistralClient("requested-model")
-    agent = AnalysisAgent(client, runs_dir=tmp_path)
+    agent = AnalysisAgent(client, sql=postgres, runs_dir=tmp_path)
     result = agent.run("Analyse.")
     next_run = agent.run("Analyse.")
 

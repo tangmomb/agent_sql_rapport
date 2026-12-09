@@ -35,14 +35,6 @@ const stages = {
     context:
       "Réponse limitée au schéma par défaut. Le modèle reçoit les colonnes, leurs types et les clés. Avec sample_columns, il reçoit aussi jusqu’à trois lignes pour les colonnes demandées. Les textes d’exemple sont tronqués à 200 caractères.",
   },
-  get_data_dictionary: {
-    label: "get_data_dictionary",
-    tool: true,
-    legacy: true,
-    about: "Ancien outil de consultation du dictionnaire Olist.",
-    context:
-      "Réponse intégrale. Le texte complet du dictionnaire était ajouté à l’historique, puis renvoyé aux appels suivants.",
-  },
   run_sql: {
     label: "run_sql",
     tool: true,
@@ -172,7 +164,6 @@ function observed(key, event) {
 
 function setupMap() {
   for (const [key, stage] of Object.entries(stages)) {
-    if (stage.legacy) continue;
     const button = element("button", "node");
     button.type = "button";
     button.dataset.stage = key;
@@ -808,7 +799,6 @@ function renderLaunch(panel) {
     "uv run --locked --env-file .env report",
     "--out rapport-rejoue.pdf",
   ];
-  if ((start.database ?? "olist") === "olist") commandParts.push("--db data/olist.db");
   const activeModel = state.events.find(
     (event) =>
       event.event === "model_call" &&
@@ -1223,6 +1213,10 @@ function step(increment, scroll = false) {
 }
 
 function loadTrace(events, source) {
+  const start = events.find((event) => event.event === "run_start");
+  if (start?.database !== "rag_ionis") {
+    throw new Error("Choisis une trace produite sur la base rag_ionis.");
+  }
   stop();
   state.events = events;
   state.dataRevisionIndex = events.findIndex(
@@ -1302,7 +1296,7 @@ function addTraceFile(file) {
 }
 
 function addLocalTraces() {
-  const entries = globalThis.OLIST_TRACE_INDEX;
+  const entries = globalThis.IONIS_TRACE_INDEX;
   if (!Array.isArray(entries)) return;
   for (const entry of entries) {
     if (typeof entry.path !== "string" || !entry.path.endsWith(".jsonl"))

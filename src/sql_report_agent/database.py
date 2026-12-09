@@ -13,7 +13,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.errors import ProgrammingError
 
 from sql_report_agent.tools.postgres import PostgresTools
-from sql_report_agent.tools.sql import SqlToolError, SqlTools
+from sql_report_agent.tools.sql import SqlToolError
 
 
 def load_env_file(path: Path) -> None:
@@ -73,24 +73,24 @@ def ssh_tunnel(host: str, remote_port: int) -> Iterator[int]:
 
 
 @contextmanager
-def report_database(sqlite_path: Path | None) -> Iterator[SqlTools | PostgresTools]:
-    if sqlite_path is not None:
-        if not sqlite_path.is_file():
-            raise SqlToolError(f"Base SQLite absente ({sqlite_path}).")
-        yield SqlTools(sqlite_path)
-        return
-
+def report_database() -> Iterator[PostgresTools]:
     dsn = environ.get("REPORT_DATABASE_URL")
     if not dsn:
         raise SqlToolError("Renseigner REPORT_DATABASE_URL pour accéder à rag_ionis.")
+    try:
+        options = conninfo_to_dict(dsn)
+    except (ValueError, ProgrammingError):
+        raise SqlToolError("REPORT_DATABASE_URL est invalide.") from None
+    if options.get("dbname") != "rag_ionis":
+        raise SqlToolError("REPORT_DATABASE_URL doit désigner la base rag_ionis.")
     ssh_host = environ.get("REPORT_SSH_HOST")
     if not ssh_host:
         yield PostgresTools(dsn)
         return
     try:
-        remote_port = int(conninfo_to_dict(dsn).get("port") or "5432")
-    except (ValueError, ProgrammingError):
-        raise SqlToolError("REPORT_DATABASE_URL est invalide.") from None
+        remote_port = int(options.get("port") or "5432")
+    except ValueError:
+        raise SqlToolError("Le port de REPORT_DATABASE_URL est invalide.") from None
     with ssh_tunnel(ssh_host, remote_port) as local_port:
         yield PostgresTools(
             make_conninfo(dsn, host="127.0.0.1", hostaddr="127.0.0.1", port=local_port)

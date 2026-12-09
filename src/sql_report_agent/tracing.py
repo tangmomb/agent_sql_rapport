@@ -5,6 +5,7 @@ import re
 from collections.abc import Iterator
 from contextlib import suppress
 from datetime import UTC, datetime
+from itertools import chain
 from pathlib import Path
 from uuid import uuid4
 
@@ -32,7 +33,7 @@ def refresh_studio_catalog(root: Path) -> None:
             stat = source.stat()
             with source.open(encoding="utf-8-sig") as stream:
                 first = json.loads(stream.readline())
-                if not isinstance(first, dict) or not isinstance(first.get("event"), str):
+                if not isinstance(first, dict) or first.get("database") != "rag_ionis":
                     continue
                 if not script.exists() or script.stat().st_mtime_ns < stat.st_mtime_ns:
                     records = [first, *(json.loads(line) for line in stream if line.strip())]
@@ -49,7 +50,7 @@ def refresh_studio_catalog(root: Path) -> None:
             continue
     entries.sort(key=lambda entry: (-entry["updated_ms"], entry["path"]))
     payload = json.dumps(entries, ensure_ascii=True)
-    _write_script(root / STUDIO_INDEX_NAME, f"globalThis.OLIST_TRACE_INDEX = {payload};\n")
+    _write_script(root / STUDIO_INDEX_NAME, f"globalThis.IONIS_TRACE_INDEX = {payload};\n")
 
 
 def _refresh_local_studio(path: Path) -> None:
@@ -100,9 +101,12 @@ def replay_run(root: Path, run_id: str, *, verbose: bool = False) -> Iterator[st
         raise ValueError("Identifiant de trace invalide.")
     path = root / run_id / TRACE_NAME
     with path.open(encoding="utf-8") as trace:
+        records = (json.loads(line) for line in trace if line.strip())
+        first = next(records, None)
+        if not isinstance(first, dict) or first.get("database") != "rag_ionis":
+            raise ValueError("Choisir une trace produite sur la base rag_ionis.")
         yield f"Exécution {run_id}"
-        for line in trace:
-            record = json.loads(line)
+        for record in chain((first,), records):
             match record["event"]:
                 case "run_start":
                     yield f"Demande  {record['question']}"

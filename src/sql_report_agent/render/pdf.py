@@ -1,11 +1,10 @@
 """Mettre en page un rapport préparé et l'écrire en PDF avec ReportLab."""
 
-from functools import cache, lru_cache
+from functools import cache
 from html import escape
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Literal
 
 from PIL import Image as PilImage
 from PIL import ImageDraw
@@ -31,7 +30,7 @@ from reportlab.platypus import (
     Spacer,
 )
 
-from sql_report_agent.fonts import SANS_BOLD, SANS_MEDIUM, SANS_REGULAR, SERIF_DISPLAY
+from sql_report_agent.fonts import SANS_BOLD, SANS_MEDIUM, SANS_REGULAR
 from sql_report_agent.formatting import french_value
 from sql_report_agent.tools.charts import IONIS_BACKGROUND
 from sql_report_agent.tools.report import PreparedReport, format_value
@@ -47,13 +46,6 @@ IONIS_MASTHEAD_HEIGHT = 38 * mm
 BODY_FONT = "ReportSans"
 MEDIUM_FONT = "ReportSansMedium"
 BOLD_FONT = "ReportSansBold"
-TITLE_FONT = "ReportSerif"
-INK = HexColor("#182c3d")
-MUTED = HexColor("#5b6f7c")
-TEAL = HexColor("#167f7a")
-HEADING = HexColor("#175b59")
-RULE = HexColor("#d5e1e3")
-TINT = HexColor("#eef5f5")
 WARNING = HexColor("#9a6418")
 WARNING_INK = HexColor("#553d21")
 WARNING_TINT = HexColor("#fbf3e6")
@@ -63,7 +55,6 @@ IONIS_RULE = HexColor("#e6e2dc")
 IONIS_RED = HexColor("#d11920")
 IONIS_TINT = HexColor("#f6ece8")
 IONIS_PAGE = HexColor(IONIS_BACKGROUND)
-PdfTheme = Literal["default", "ionis"]
 
 # Sélection du bandeau de ionis.tanguym.fr, embarquée pour le rendu hors ligne.
 # Uniquement des vignettes 16:9 : les Shorts verticaux laissent des bandes noires.
@@ -90,7 +81,6 @@ def _register_fonts() -> None:
         (BODY_FONT, SANS_REGULAR),
         (MEDIUM_FONT, SANS_MEDIUM),
         (BOLD_FONT, SANS_BOLD),
-        (TITLE_FONT, SERIF_DISPLAY),
     ):
         pdfmetrics.registerFont(TTFont(name, path))
     pdfmetrics.registerFontFamily(
@@ -98,18 +88,15 @@ def _register_fonts() -> None:
     )
 
 
-@lru_cache(maxsize=2)
-def _styles(ionis: bool) -> dict[str, ParagraphStyle]:
+@cache
+def _styles() -> dict[str, ParagraphStyle]:
     _register_fonts()
-    ink = IONIS_INK if ionis else INK
-    muted = IONIS_MUTED if ionis else MUTED
-    accent = IONIS_RED if ionis else TEAL
     body = ParagraphStyle(
         "body",
         fontName=BODY_FONT,
         fontSize=10,
         leading=15.5,
-        textColor=ink,
+        textColor=IONIS_INK,
         allowOrphans=0,
         allowWidows=0,
     )
@@ -122,15 +109,15 @@ def _styles(ionis: bool) -> dict[str, ParagraphStyle]:
         allowWidows=1,
     )
     head = ParagraphStyle(
-        "column", parent=cell, fontName=BOLD_FONT, fontSize=8, leading=10.5, textColor=muted
+        "column", parent=cell, fontName=BOLD_FONT, fontSize=8, leading=10.5, textColor=IONIS_MUTED
     )
     heading = ParagraphStyle(
         "heading",
         parent=body,
-        fontName=BOLD_FONT if ionis else TITLE_FONT,
-        fontSize=15 if ionis else 18,
-        leading=20 if ionis else 23,
-        textColor=ink if ionis else HEADING,
+        fontName=BOLD_FONT,
+        fontSize=15,
+        leading=20,
+        textColor=IONIS_INK,
         keepWithNext=True,
         spaceAfter=8,
     )
@@ -140,7 +127,7 @@ def _styles(ionis: bool) -> dict[str, ParagraphStyle]:
         fontName=BOLD_FONT,
         fontSize=8.5,
         leading=11,
-        textColor=accent,
+        textColor=IONIS_RED,
         keepWithNext=True,
     )
     return {
@@ -148,7 +135,7 @@ def _styles(ionis: bool) -> dict[str, ParagraphStyle]:
         "title": ParagraphStyle(
             "title",
             parent=body,
-            fontName=BOLD_FONT if ionis else TITLE_FONT,
+            fontName=BOLD_FONT,
             fontSize=28,
             leading=33,
             spaceAfter=18,
@@ -158,9 +145,9 @@ def _styles(ionis: bool) -> dict[str, ParagraphStyle]:
         "question": ParagraphStyle(
             "question",
             parent=body,
-            fontName=BOLD_FONT if ionis else TITLE_FONT,
-            fontSize=24 if ionis else 27,
-            leading=29 if ionis else 32,
+            fontName=BOLD_FONT,
+            fontSize=24,
+            leading=29,
             spaceBefore=6,
             spaceAfter=18,
             allowOrphans=1,
@@ -170,11 +157,11 @@ def _styles(ionis: bool) -> dict[str, ParagraphStyle]:
             "summary_label",
             parent=label,
             spaceAfter=6,
-            textColor=HexColor("#a6222a") if ionis else HEADING,
+            textColor=HexColor("#a6222a"),
         ),
         "summary": ParagraphStyle("summary", parent=body, fontSize=10.5, leading=16.5),
         "heading": heading,
-        "note": ParagraphStyle("note", parent=body, fontSize=8, leading=11, textColor=muted),
+        "note": ParagraphStyle("note", parent=body, fontSize=8, leading=11, textColor=IONIS_MUTED),
         "column": head,
         "column_number": ParagraphStyle("column_number", parent=head, alignment=TA_RIGHT),
         "cell": cell,
@@ -425,9 +412,7 @@ def _cell(value: SqlValue, column: str = "") -> str:
     return text if len(text) <= TABLE_CELL_CHARS else text[:TABLE_CELL_CHARS] + "…"
 
 
-def _table(
-    result: SqlResult, width: float, styles: dict[str, ParagraphStyle], *, ionis: bool
-) -> list[Flowable]:
+def _table(result: SqlResult, width: float, styles: dict[str, ParagraphStyle]) -> list[Flowable]:
     if not result.rows:
         return [_paragraph("Aucune ligne dans le résultat SQL.", styles["note"])]
     numeric = [kind in {"integer", "real"} for kind in result.types]
@@ -481,7 +466,7 @@ def _table(
         share = sum(widths[index] for index in flexible)
         for index in flexible:
             widths[index] += spare * widths[index] / share
-    rule = IONIS_RULE if ionis else RULE
+    rule = IONIS_RULE
     table = _Table(
         rows,
         colWidths=widths,
@@ -490,7 +475,7 @@ def _table(
         spaceBefore=12,
         spaceAfter=8,
         style=[
-            ("LINEBELOW", (0, 0), (-1, 0), 1.1, IONIS_INK if ionis else INK),
+            ("LINEBELOW", (0, 0), (-1, 0), 1.1, IONIS_INK),
             ("LINEBELOW", (0, 1), (-1, -1), 0.45, rule),
             ("VALIGN", (0, 0), (-1, 0), "BOTTOM"),
             ("VALIGN", (0, 1), (-1, -1), "TOP"),
@@ -578,16 +563,12 @@ def _draw_ionis_masthead(canvas: Canvas) -> None:
 
 
 def _story(
-    report: PreparedReport, width: float, height: float, *, ionis: bool, question: str | None
+    report: PreparedReport, width: float, height: float, *, question: str | None
 ) -> list[Flowable]:
-    styles = _styles(ionis)
-    accent = IONIS_RED if ionis else TEAL
-    number_color = "#c4161d" if ionis else "#167f7a"
-    story: list[Flowable] = []
-    if ionis:
-        story.append(Spacer(1, IONIS_MASTHEAD_HEIGHT + 12 * mm - TOP_MARGIN))
-    else:
-        story.append(Spacer(1, 4 * mm))
+    styles = _styles()
+    accent = IONIS_RED
+    number_color = "#c4161d"
+    story: list[Flowable] = [Spacer(1, IONIS_MASTHEAD_HEIGHT + 12 * mm - TOP_MARGIN)]
     if question is None:
         story.append(_paragraph(report.title, styles["title"]))
     else:
@@ -603,7 +584,7 @@ def _story(
                 _paragraph("Synthèse", styles["summary_label"]),
                 _paragraph(report.summary, styles["summary"]),
             ],
-            background=IONIS_TINT if ionis else TINT,
+            background=IONIS_TINT,
             accent=accent,
             padding=(15, 18),
             space_after=6,
@@ -614,14 +595,14 @@ def _story(
             width="100%",
             hAlign="LEFT",
             thickness=0.5,
-            color=IONIS_RULE if ionis else RULE,
+            color=IONIS_RULE,
             spaceBefore=24,
             spaceAfter=14,
         )
         divider.keepWithNext = True
         section_text = _paragraph(section.text, styles["body"])
         section_text.keepWithNext = bool(section.chart)
-        number_size = 11 if ionis else 13
+        number_size = 11
         items: list[Flowable] = [
             divider,
             Paragraph(
@@ -646,7 +627,7 @@ def _story(
         else:
             story.extend(items)
         if section.table is not None:
-            story.extend(_table(section.table, width, styles, ionis=ionis))
+            story.extend(_table(section.table, width, styles))
     if report.audit.unsupported:
         warning: list[Flowable] = [
             _paragraph("Chiffres à vérifier", styles["warning_title"]),
@@ -679,47 +660,41 @@ def _story(
     return story
 
 
-def _draw_header(canvas: Canvas, *, ionis: bool) -> None:
-    if ionis:
-        canvas.saveState()
-        canvas.setFillColor(IONIS_PAGE)
-        canvas.rect(0, 0, *A4, stroke=0, fill=1)
-        canvas.restoreState()
-    if ionis and canvas.getPageNumber() == 1:
+def _draw_header(canvas: Canvas) -> None:
+    canvas.saveState()
+    canvas.setFillColor(IONIS_PAGE)
+    canvas.rect(0, 0, *A4, stroke=0, fill=1)
+    canvas.restoreState()
+    if canvas.getPageNumber() == 1:
         _draw_ionis_masthead(canvas)
         return
     width, height = A4
     right = width - RIGHT_MARGIN
     baseline = height - 14 * mm
     rule_y = height - 20 * mm
-    accent = IONIS_RED if ionis else TEAL
+    accent = IONIS_RED
     canvas.saveState()
     canvas.setFillColor(accent)
-    if ionis:
-        canvas.roundRect(LEFT_MARGIN, baseline - 1, 21, 14, 4, stroke=0, fill=1)
-        play = canvas.beginPath()
-        play.moveTo(LEFT_MARGIN + 8, baseline + 2)
-        play.lineTo(LEFT_MARGIN + 14, baseline + 6)
-        play.lineTo(LEFT_MARGIN + 8, baseline + 10)
-        play.close()
-        canvas.setFillColor(white)
-        canvas.drawPath(play, stroke=0, fill=1)
-    else:
-        for index, bar_height in enumerate((5, 9, 14)):
-            canvas.rect(LEFT_MARGIN + index * 6, baseline, 4, bar_height, stroke=0, fill=1)
-    canvas.setFillColor(IONIS_INK if ionis else INK)
+    canvas.roundRect(LEFT_MARGIN, baseline - 1, 21, 14, 4, stroke=0, fill=1)
+    play = canvas.beginPath()
+    play.moveTo(LEFT_MARGIN + 8, baseline + 2)
+    play.lineTo(LEFT_MARGIN + 14, baseline + 6)
+    play.lineTo(LEFT_MARGIN + 8, baseline + 10)
+    play.close()
+    canvas.setFillColor(white)
+    canvas.drawPath(play, stroke=0, fill=1)
+    canvas.setFillColor(IONIS_INK)
     canvas.setFont(BOLD_FONT, 11.5)
     brand_x = LEFT_MARGIN + 28
-    brand = "IONIS-STM" if ionis else "Agent SQL"
+    brand = "IONIS-STM"
     canvas.drawString(brand_x, baseline, brand)
     canvas.setFont(MEDIUM_FONT, 8)
-    canvas.setFillColor(IONIS_MUTED if ionis else MUTED)
-    if ionis:
-        canvas.drawString(
-            brand_x + pdfmetrics.stringWidth(brand, BOLD_FONT, 11.5) + 8, baseline, "Chaîne YouTube"
-        )
+    canvas.setFillColor(IONIS_MUTED)
+    canvas.drawString(
+        brand_x + pdfmetrics.stringWidth(brand, BOLD_FONT, 11.5) + 8, baseline, "Chaîne YouTube"
+    )
     canvas.drawRightString(right, baseline, "Rapport d’analyse")
-    canvas.setStrokeColor(IONIS_RULE if ionis else RULE)
+    canvas.setStrokeColor(IONIS_RULE)
     canvas.line(LEFT_MARGIN, rule_y, right, rule_y)
     canvas.setStrokeColor(accent)
     canvas.setLineWidth(2)
@@ -728,10 +703,8 @@ def _draw_header(canvas: Canvas, *, ionis: bool) -> None:
 
 
 class _ReportCanvas(Canvas):
-    def __init__(self, *args, source: str, ionis: bool, **kwargs) -> None:
+    def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self._source = source
-        self._ionis = ionis
         self._pages: list[dict[str, object]] = []
 
     def showPage(self) -> None:
@@ -744,24 +717,14 @@ class _ReportCanvas(Canvas):
             vars(self).update(page)
             right_edge = A4[0] - RIGHT_MARGIN
             self.saveState()
-            self.setStrokeColor(IONIS_RULE if self._ionis else RULE)
+            self.setStrokeColor(IONIS_RULE)
             self.setLineWidth(0.6)
             self.line(LEFT_MARGIN, 15 * mm, right_edge, 15 * mm)
-            self.setFillColor(IONIS_MUTED if self._ionis else MUTED)
             self.setFont(BODY_FONT, 8)
-            source_x = LEFT_MARGIN
-            if self._ionis:
-                self.setFillColor(IONIS_RED)
-                self.circle(LEFT_MARGIN + mm, 9.5 * mm, 0.85 * mm, stroke=0, fill=1)
-                self.setFillColor(IONIS_MUTED)
-                source_x += 4 * mm
-            source = self._source
-            available = right_edge - source_x - 55
-            while source and pdfmetrics.stringWidth(source, BODY_FONT, 8) > available:
-                source = source[:-1]
-            if source != self._source:
-                source = source[:-1] + "…"
-            self.drawString(source_x, 8.5 * mm, source)
+            self.setFillColor(IONIS_RED)
+            self.circle(LEFT_MARGIN + mm, 9.5 * mm, 0.85 * mm, stroke=0, fill=1)
+            self.setFillColor(IONIS_MUTED)
+            self.drawString(LEFT_MARGIN + 4 * mm, 8.5 * mm, "Données rag_ionis")
             number = f"{self.getPageNumber()} / {len(pages)}"
             self.setFont(BOLD_FONT, 8)
             self.drawRightString(right_edge, 8.5 * mm, number)
@@ -770,10 +733,7 @@ class _ReportCanvas(Canvas):
         super().save()
 
 
-def _render_pdf(
-    report: PreparedReport, source: str, theme: PdfTheme, question: str | None
-) -> bytes:
-    ionis = theme == "ionis"
+def _render_pdf(report: PreparedReport, question: str | None) -> bytes:
     _register_fonts()
     buffer = BytesIO()
     document = BaseDocTemplate(
@@ -797,16 +757,12 @@ def _render_pdf(
         bottomPadding=0,
     )
     document.addPageTemplates(
-        PageTemplate(
-            id="rapport", frames=[frame], onPage=lambda canvas, _: _draw_header(canvas, ionis=ionis)
-        )
+        PageTemplate(id="rapport", frames=[frame], onPage=lambda canvas, _: _draw_header(canvas))
     )
     try:
         document.build(
-            _story(report, document.width, document.height, ionis=ionis, question=question),
-            canvasmaker=lambda *args, **kwargs: _ReportCanvas(
-                *args, source=source, ionis=ionis, **kwargs
-            ),
+            _story(report, document.width, document.height, question=question),
+            canvasmaker=_ReportCanvas,
         )
     except LayoutError as error:
         raise PdfError(f"Impossible de mettre en page le rapport : {error}") from error
@@ -814,15 +770,11 @@ def _render_pdf(
 
 
 class PdfRenderer:
-    def __init__(self, source: str = "Données Olist", *, theme: PdfTheme = "default") -> None:
-        self.source = source
-        self.theme = theme
-
     def write(self, report: PreparedReport, output: Path, *, question: str | None = None) -> Path:
         """Écrire le PDF complet, puis le publier à la destination demandée."""
         if output.suffix.lower() != ".pdf":
             raise PdfError("Le fichier de sortie doit avoir l'extension .pdf.")
-        pdf = _render_pdf(report, self.source, self.theme, question)
+        pdf = _render_pdf(report, question)
         if not pdf.startswith(b"%PDF-"):
             raise PdfError("ReportLab n'a pas produit un document PDF valide.")
         output.parent.mkdir(parents=True, exist_ok=True)

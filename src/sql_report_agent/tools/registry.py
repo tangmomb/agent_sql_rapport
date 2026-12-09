@@ -8,7 +8,6 @@ from sql_report_agent.store import ResultStore
 from sql_report_agent.tools.charts import CHART_TYPES, ChartStore
 from sql_report_agent.tools.postgres import PostgresTools
 from sql_report_agent.tools.report import MAX_SECTIONS, PreparedReport, prepare_report
-from sql_report_agent.tools.sql import SqlTools
 
 ToolOutput = Mapping[str, object]
 
@@ -55,7 +54,7 @@ def _object_schema(
     }
 
 
-def sql_tools(sql: SqlTools | PostgresTools, store: ResultStore) -> tuple[Tool, ...]:
+def sql_tools(sql: PostgresTools, store: ResultStore) -> tuple[Tool, ...]:
     def describe_table(arguments: dict[str, object]) -> ToolOutput:
         table = text_argument(arguments, "table")
         columns = arguments.get("sample_columns", [])

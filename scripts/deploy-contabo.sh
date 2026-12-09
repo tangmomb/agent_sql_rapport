@@ -15,6 +15,7 @@ app_installed=false
 studio_backed_up=false
 studio_installed=false
 image_updated=false
+launcher_updated=false
 
 finish() {
     local status=$?
@@ -23,6 +24,9 @@ finish() {
         set +e
         if $image_updated && [[ -n $old_image ]]; then
             docker tag "$old_image" "$image"
+        fi
+        if $launcher_updated; then
+            mv -T "$stage/report-before" "$private/report"
         fi
         if $studio_installed; then
             sudo -n mv -T "$root/studio" "$stage/studio-failed"
@@ -46,10 +50,9 @@ finish() {
 trap finish EXIT
 
 mkdir "$stage/app"
-git --git-dir="$repo" archive "$commit" studio src evals scripts pyproject.toml uv.lock |
+git --git-dir="$repo" archive "$commit" studio src scripts pyproject.toml uv.lock |
     tar -xf - -C "$stage/app"
-cp "$private/app/Dockerfile" "$stage/app/Dockerfile"
-if ! docker build -t "$candidate" "$stage/app" > "$stage/build.log" 2>&1; then
+if ! docker build -f "$stage/app/scripts/contabo.Dockerfile" -t "$candidate" "$stage/app" > "$stage/build.log" 2>&1; then
     tail -40 "$stage/build.log" >&2
     exit 1
 fi
@@ -72,9 +75,13 @@ studio_installed=true
 docker tag "$candidate" "$image"
 image_updated=true
 
+cp -p "$private/report" "$stage/report-before"
+install -m 700 "$private/app/scripts/contabo-report.sh" "$stage/report-next"
+mv -T "$stage/report-next" "$private/report"
+launcher_updated=true
 "$private/report" --help > /dev/null
 site=https://agent-sql-rapport.tanguym.fr
-for asset in index.html rapport.html rapport.css rapport.js studio.js; do
+for asset in index.html demo.js rapport.html rapport.css rapport.js studio.js; do
     curl --fail --silent --show-error --max-time 15 "$site/$asset" |
         cmp "$private/app/studio/$asset" -
 done

@@ -12,6 +12,7 @@ from reportlab.pdfgen.canvas import Canvas
 from sql_report_agent.cli import report
 from sql_report_agent.llm import mistral
 from sql_report_agent.render.review import review_pdf
+from sql_report_agent.tools.postgres import PostgresTools
 
 
 @pytest.mark.parametrize(
@@ -110,11 +111,12 @@ def _verdicts(pages: list[int], verdict: str = "lisible") -> str:
     "outcome", ["accepted", "repeated_reference", "rejected", "changed_number", "already_readable"]
 )
 def test_review_can_resume_construct_and_preserve_initial_pdf(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: str,
+    postgres: PostgresTools,
 ) -> None:
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
-    database = tmp_path / "test.db"
-    database.touch()
     output = tmp_path / "rapport.pdf"
     runs = tmp_path / "runs"
     payloads = []
@@ -164,8 +166,6 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
             "Analyse.",
             "--model",
             mistral.DEFAULT_MODEL,
-            "--db",
-            str(database),
             "--out",
             str(output),
             "--runs-dir",
