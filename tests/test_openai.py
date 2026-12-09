@@ -118,8 +118,6 @@ def test_openai_runs_all_three_roles_through_responses(
             "--runs-dir",
             str(runs),
             *model_args,
-            "--review-data",
-            "--review-pdf",
         ]
     )
     assert len(payloads) == 5 and pdf.is_file()

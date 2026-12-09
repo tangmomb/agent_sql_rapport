@@ -128,16 +128,32 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
         turn = len(payloads)
         assert "reasoning_effort" not in payload
         assert "max_tokens" not in payload
-        if "tools" in payload:
+        if payload["prompt_cache_key"].endswith("-data-judge"):
+            if turn == 3:
+                message = {
+                    "tool_calls": [
+                        {
+                            "id": "check001",
+                            "type": "function",
+                            "function": {
+                                "name": "run_sql",
+                                "arguments": json.dumps({"query": "SELECT 42 AS total"}),
+                            },
+                        }
+                    ]
+                }
+            else:
+                message = {"content": json.dumps({"verdict": "valide", "issues": []})}
+        elif "tools" in payload:
             if turn == 1:
                 name = "run_sql"
                 arguments = {"query": "SELECT 42 AS total, 17 AS autre"}
             else:
                 name = "write_report"
                 title = "Rapport initial" if turn == 2 else "Rapport révisé"
-                column = "autre" if turn == 4 and outcome == "changed_number" else "total"
+                column = "autre" if turn == 6 and outcome == "changed_number" else "total"
                 section_text = "Résultat de l’analyse."
-                if turn == 4 and outcome == "repeated_reference":
+                if turn == 6 and outcome == "repeated_reference":
                     section_text += " Le total est {{r1.total[0]}}."
                 arguments = {
                     "report": {
@@ -156,7 +172,7 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
                 ]
             }
         else:
-            correction = (turn == 3 and outcome != "already_readable") or outcome == "rejected"
+            correction = (turn == 5 and outcome != "already_readable") or outcome == "rejected"
             message = {"content": _verdicts([1], "a_corriger" if correction else "lisible")}
         return io.BytesIO(json.dumps({"choices": [{"message": message}]}).encode())
 
@@ -172,7 +188,6 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
             str(runs),
             "--max-steps",
             "2",
-            "--review-pdf",
             "--review-model",
             mistral.DEFAULT_REVIEW_MODEL,
         ]
@@ -182,8 +197,10 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
     cache_key = f"sql-report-{trace.parent.name}"
     assert payloads[0]["prompt_cache_key"] == cache_key
     initial_report = payloads[1]
-    initial_review = payloads[2]
+    initial_review = payloads[4]
     assert initial_report["prompt_cache_key"] == cache_key
+    data_cache_key = f"{cache_key}-data-judge"
+    assert payloads[2]["prompt_cache_key"] == payloads[3]["prompt_cache_key"] == data_cache_key
     assert initial_review["prompt_cache_key"] == f"{cache_key}-judge"
     assert events[-1]["event"] == "run_end"
     pdf = PdfReader(output)
@@ -194,12 +211,12 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
     assert "42" in text
     decisions = [event for event in events if event["event"] == "pdf_revision"]
     if outcome == "already_readable":
-        assert not decisions and len(payloads) == 3
+        assert not decisions and len(payloads) == 5
         assert events[-1]["steps"] == 2
         return
 
     assert [decision["accepted"] for decision in decisions] == [accepted]
-    revision = payloads[3]
+    revision = payloads[5]
     assert revision["model"] == payloads[0]["model"]
     assert revision["prompt_cache_key"] == cache_key
     assert [spec["function"]["name"] for spec in revision["tools"]] == ["write_report"]
@@ -208,7 +225,7 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
     assert [message["role"] for message in messages[-3:]] == ["assistant", "tool", "user"]
     assert messages[-3]["tool_calls"][0]["id"] == messages[-2]["tool_call_id"] == "report002"
     assert "Page 1 — À corriger" in messages[-1]["content"]
-    assert len(payloads) == (4 if outcome == "changed_number" else 5)
-    if len(payloads) == 5:
-        assert payloads[4]["prompt_cache_key"] == initial_review["prompt_cache_key"]
+    assert len(payloads) == (6 if outcome == "changed_number" else 7)
+    if len(payloads) == 7:
+        assert payloads[6]["prompt_cache_key"] == initial_review["prompt_cache_key"]
     assert events[-1]["steps"] == events[-1]["tool_calls"] == 3

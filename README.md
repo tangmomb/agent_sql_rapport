@@ -71,20 +71,20 @@ Le terminal affiche le chemin du PDF et l’identifiant de la trace. Le fichier
 `rapport.pdf` apparaît dans le dossier courant. Pour l’ouvrir sous Windows,
 utilise `Invoke-Item .\rapport.pdf`.
 
-Ajoute `--review-data` pour vérifier la synthèse avant le rendu du PDF. Le juge
-reçoit la demande et les requêtes d’origine. Il peut interroger PostgreSQL en lecture
-seule et transmettre une preuve à Construct. L’agent tente une correction, puis
-fait vérifier la nouvelle synthèse. La livraison exige un verdict positif quand
-cette option est activée.
+Chaque rapport passe par deux relectures. Le juge des données vérifie la synthèse
+avant le rendu du PDF. Il reçoit la demande et les requêtes d’origine, peut
+interroger PostgreSQL en lecture seule et transmettre une preuve à Construct.
+En cas d’écart, l’agent tente une correction, puis fait vérifier la nouvelle
+synthèse. La génération du PDF exige un verdict positif.
 
-Ajoute `--review-pdf` pour demander une relecture visuelle après la création
-du fichier. La commande envoie au juge la question et les images du PDF,
+Le juge visuel examine le document après le rendu. La commande lui envoie
+la question et les images du PDF,
 par lots de quatre pages au maximum.
 Si le juge signale un défaut qui gêne la lecture, le modèle d’analyse reçoit
 l’avis dans le même fil et peut rappeler `write_report` une fois. Le PDF révisé
 remplace le PDF initial si le juge valide toutes ses pages.
-Combine `--review-data --review-pdf` pour activer les deux passes. Les deux juges
-utilisent GPT-6.1 Terra par défaut. `--review-model` permet de choisir un autre modèle.
+Les deux juges utilisent GPT-6.1 Terra par défaut. `--review-model` permet de
+choisir un autre modèle.
 `--model gpt-6.2-sol --review-model gpt-6.2-sol` utilise l’API OpenAI pour
 Construct et les deux juges, avec `OPENAI_API_KEY` dans `.env`.
 

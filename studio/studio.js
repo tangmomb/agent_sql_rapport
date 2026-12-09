@@ -57,7 +57,7 @@ const stages = {
     about:
       "Valide le brouillon et résout les références SQL avant le rendu PDF. L’outil refuse les nombres saisis directement et indique les champs à corriger.",
     context:
-      "Après validation, le juge des données peut contrôler la synthèse avant le rendu. Si un juge demande une correction, Construct reçoit son avis dans le même fil et peut rappeler write_report. Si le brouillon est invalide, Construct reçoit l’erreur de validation.",
+      "Le juge des données contrôle la synthèse avant le rendu. Si un juge demande une correction, Construct reçoit son avis dans le même fil et peut rappeler write_report. Si le brouillon est invalide, Construct reçoit l’erreur de validation.",
   },
   data_review: {
     label: "Juge des données",
@@ -810,8 +810,6 @@ function renderLaunch(panel) {
   const dataReview = state.events.find(
     (event) => event.event === "data_review",
   );
-  if (dataReview || start.data_review) commandParts.push("--review-data");
-  if (review) commandParts.push("--review-pdf");
   const reviewModel = review?.model || dataReview?.model;
   if (typeof reviewModel === "string") {
     commandParts.push("--review-model=" + quotePowerShell(reviewModel));
@@ -876,8 +874,8 @@ function renderDataReview(panel, event) {
   if (!event) {
     block(
       panel,
-      "Activation",
-      "Ajoute --review-data pour vérifier la synthèse.",
+      "Vérification de la synthèse",
+      "Aucun événement du juge des données dans cette trace.",
     );
     return;
   }
@@ -905,7 +903,7 @@ function renderPdfReview(panel, event) {
     block(
       panel,
       "Relecture visuelle",
-      "Lance la commande avec --review-pdf, puis importe sa trace.",
+      "Aucun événement du juge visuel dans cette trace.",
     );
     return;
   }

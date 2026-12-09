@@ -111,8 +111,6 @@ def test_data_review_corrects_using_sql_before_pdf_or_blocks_unproven_issues(
         str(output),
         "--runs-dir",
         str(runs),
-        "--review-data",
-        "--review-pdf",
         "--review-model",
         mistral.DEFAULT_REVIEW_MODEL,
     ]

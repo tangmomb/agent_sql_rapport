@@ -33,11 +33,9 @@ def _review_and_revise(
     model: str,
     question: str,
     started_at: float,
-    data_reviewed: bool = False,
 ) -> PreparedReport:
     visual_judge = judge.for_run(f"{trace.parent.name}-judge")
-    if data_reviewed:
-        print("Synthèse vérifiée par le juge des données.")
+    print("Synthèse vérifiée par le juge des données.")
     renderer.write(initial, output, question=question)
     append_event(
         trace,
@@ -101,11 +99,9 @@ def report(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--max-steps", type=int, default=12, help="Nombre maximal de tours avant relecture."
     )
+    # Les anciennes commandes restent valides depuis que les deux relectures sont systématiques.
     parser.add_argument(
-        "--review-data", action="store_true", help="Vérifier la synthèse dans la base avant le PDF."
-    )
-    parser.add_argument(
-        "--review-pdf", action="store_true", help="Relire le PDF et tenter une correction visuelle."
+        "--review-data", "--review-pdf", action="store_true", help=argparse.SUPPRESS
     )
     parser.add_argument(
         "--review-model",
@@ -127,52 +123,34 @@ def report(argv: Sequence[str] | None = None) -> None:
         sql.list_tables()
         renderer = PdfRenderer()
         client = construct_client(args.model)
-        judge: RunScopedClient | None = None
-        if args.review_pdf or args.review_data:
-            review_model = args.review_model
-            large_4 = review_model in {DEFAULT_REVIEW_MODEL, "mistral-large-4"}
-            judge = (
-                OpenAIClient(review_model)
-                if review_model in OPENAI_PRICING
-                else MistralClient(
-                    review_model,
-                    timeout_seconds=120 if large_4 else 45,
-                )
+        review_model = args.review_model
+        large_4 = review_model in {DEFAULT_REVIEW_MODEL, "mistral-large-4"}
+        judge = (
+            OpenAIClient(review_model)
+            if review_model in OPENAI_PRICING
+            else MistralClient(
+                review_model,
+                timeout_seconds=120 if large_4 else 45,
             )
+        )
         agent = AnalysisAgent(
             client,
             sql=sql,
             max_steps=args.max_steps,
             runs_dir=args.runs_dir,
         )
-        finalize = None
-        if args.review_pdf and judge is not None:
-            finalize = partial(
-                _review_and_revise,
-                renderer=renderer,
-                output=args.out,
-                judge=judge,
-                model=args.review_model,
-                question=args.question,
-                started_at=started_at,
-                data_reviewed=args.review_data,
-            )
-
-        result = agent.run_report(
-            args.question, finalize=finalize, data_judge=judge if args.review_data else None
+        finalize = partial(
+            _review_and_revise,
+            renderer=renderer,
+            output=args.out,
+            judge=judge,
+            model=review_model,
+            question=args.question,
+            started_at=started_at,
         )
+        result = agent.run_report(args.question, finalize=finalize, data_judge=judge)
         if result.report is None:
             parser.exit(1, f"{result.error} Trace : {result.run_id}\n")
-        if finalize is None:
-            if args.review_data:
-                print("Synthèse vérifiée par le juge des données.")
-            renderer.write(result.report, args.out, question=args.question)
-            append_event(
-                result.trace_path,
-                "pdf_written",
-                filename=args.out.name,
-                delivery_duration_ms=(perf_counter() - started_at) * 1_000,
-            )
     except (LLMError, OSError, PdfError, ValueError) as error:
         parser.exit(1, f"Rapport impossible : {error}\n")
     finally:
