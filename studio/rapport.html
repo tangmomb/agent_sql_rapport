@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Demander un rapport · Studio</title>
-  <link rel="stylesheet" href="style.css?v=header-glow">
-  <link rel="stylesheet" href="rapport.css">
+  <link rel="stylesheet" href="style.css?v=ionis-red">
+  <link rel="stylesheet" href="rapport.css?v=ionis-red">
   <script src="rapport.js" defer></script>
 </head>
 <body class="report-page">
@@ -20,8 +20,7 @@
   <main class="report-main">
     <div class="report-intro" id="report-intro">
       <h1>Générer un rapport</h1>
-      <p>Posez une question vis à vis de la base donnée pour que l'agent se charge de produire un rapport</p>
-      <p class="report-dataset">La base couvre les commandes de la marketplace brésilienne Olist de 2016 à 2018, avec les produits, les clients, les vendeurs, les paiements, les délais de livraison et les avis.</p>
+      <p class="report-dataset">Interrogez rag_ionis sur les vidéos YouTube, leur audience, les intervenants, les transcriptions et les commentaires.</p>
     </div>
 
     <section class="report-result" id="report-result" aria-label="Demande en cours ou terminée" hidden>
@@ -38,10 +37,10 @@
     <section class="report-suggestions" id="report-suggestions" aria-labelledby="suggestions-title">
       <h2 id="suggestions-title">Questions à essayer</h2>
       <div class="report-suggestion-list">
-        <button type="button" disabled>Comment les ventes ont-elles évolué mois par mois en 2017&nbsp;?</button>
-        <button type="button" disabled>Quels États ont reçu le plus de commandes en 2017&nbsp;?</button>
-        <button type="button" disabled>Les retards de livraison sont-ils associés à de moins bonnes notes en 2017&nbsp;?</button>
-        <button type="button" disabled>Quels moyens de paiement ont été les plus utilisés en 2017&nbsp;?</button>
+        <button type="button" disabled>Comment le nombre de vidéos publiées évolue-t-il par mois&nbsp;?</button>
+        <button type="button" disabled>Quelles vidéos ont le plus de vues d’après leur dernier relevé&nbsp;?</button>
+        <button type="button" disabled>Quels intervenants apparaissent dans le plus de vidéos&nbsp;?</button>
+        <button type="button" disabled>Quelle part des vidéos a des sous-titres, par type de vidéo&nbsp;?</button>
       </div>
     </section>
 

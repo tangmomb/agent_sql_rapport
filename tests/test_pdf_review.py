@@ -186,9 +186,11 @@ def test_review_can_resume_construct_and_preserve_initial_pdf(
     assert initial_report["prompt_cache_key"] == cache_key
     assert initial_review["prompt_cache_key"] == f"{cache_key}-judge"
     assert events[-1]["event"] == "run_end"
-    text = PdfReader(output).pages[0].extract_text()
+    pdf = PdfReader(output)
+    text = pdf.pages[0].extract_text()
     accepted = outcome in {"accepted", "repeated_reference"}
-    assert ("Rapport révisé" if accepted else "Rapport initial") in text
+    assert pdf.metadata.title == ("Rapport révisé" if accepted else "Rapport initial")
+    assert "Votre demande initiale :\nAnalyse." in text
     assert "42" in text
     decisions = [event for event in events if event["event"] == "pdf_revision"]
     if outcome == "already_readable":

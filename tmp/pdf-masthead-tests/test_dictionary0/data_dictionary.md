@@ -1,0 +1,1 @@
+Catégories et géolocalisation

@@ -18,20 +18,20 @@ const stages = {
     x: 50,
     y: 91,
     about:
-      "Le LLM reçoit les règles métier Olist dans le prompt système, avec la demande, les outils disponibles et l’historique des échanges. Il consulte le schéma des tables utiles à la demande.",
+      "Le LLM reçoit les règles métier du jeu de données, la demande, les outils disponibles et l’historique des échanges. Il consulte le schéma des tables utiles.",
   },
   list_tables: {
     label: "list_tables",
     tool: true,
     about:
-      "Permet au modèle de découvrir les tables et les vues disponibles dans SQLite.",
+      "Permet au modèle de découvrir les tables et les vues accessibles.",
     context:
       "Réponse intégrale. Tous les noms des tables et vues applicatives sont ajoutés à l’historique du modèle.",
   },
   describe_table: {
     label: "describe_table",
     tool: true,
-    about: "Décrit une table ou une vue SQLite à partir de son nom.",
+    about: "Décrit une table ou une vue à partir de son nom.",
     context:
       "Réponse limitée au schéma par défaut. Le modèle reçoit les colonnes, leurs types et les clés. Avec sample_columns, il reçoit aussi jusqu’à trois lignes pour les colonnes demandées. Les textes d’exemple sont tronqués à 200 caractères.",
   },
@@ -47,7 +47,7 @@ const stages = {
     label: "run_sql",
     tool: true,
     about:
-      "Vérifie et exécute une requête SELECT en lecture seule dans SQLite.",
+      "Vérifie et exécute une requête SELECT en lecture seule.",
     context:
       "Aperçu compact. Le résultat complet reste dans ResultStore. Le modèle reçoit son identifiant, les colonnes, leurs types, le nombre total de lignes et les cinq premières lignes au maximum. Les textes de l’aperçu sont tronqués à 200 caractères.",
   },
@@ -73,7 +73,7 @@ const stages = {
     sub: "Vérifie les valeurs",
     glyph: "AI",
     about:
-      "Vérifie les chiffres et les conclusions de la synthèse avec des requêtes SQLite en lecture seule avant le rendu du PDF.",
+      "Vérifie les chiffres et les conclusions de la synthèse avec des requêtes SQL en lecture seule avant le rendu du PDF.",
   },
   pdf: {
     label: "PDF",
@@ -808,6 +808,7 @@ function renderLaunch(panel) {
     "uv run --locked --env-file .env report",
     "--out rapport-rejoue.pdf",
   ];
+  if ((start.database ?? "olist") === "olist") commandParts.push("--db data/olist.db");
   const activeModel = state.events.find(
     (event) =>
       event.event === "model_call" &&

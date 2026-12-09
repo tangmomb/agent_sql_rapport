@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from sql_report_agent.llm.base import ToolSpec
 from sql_report_agent.store import ResultStore
 from sql_report_agent.tools.charts import CHART_TYPES, ChartStore
+from sql_report_agent.tools.postgres import PostgresTools
 from sql_report_agent.tools.report import MAX_SECTIONS, PreparedReport, prepare_report
 from sql_report_agent.tools.sql import SqlTools
 
@@ -54,7 +55,7 @@ def _object_schema(
     }
 
 
-def sql_tools(sql: SqlTools, store: ResultStore) -> tuple[Tool, ...]:
+def sql_tools(sql: SqlTools | PostgresTools, store: ResultStore) -> tuple[Tool, ...]:
     def describe_table(arguments: dict[str, object]) -> ToolOutput:
         table = text_argument(arguments, "table")
         columns = arguments.get("sample_columns", [])
@@ -98,7 +99,7 @@ def sql_tools(sql: SqlTools, store: ResultStore) -> tuple[Tool, ...]:
             _sql_spec(
                 "run_sql",
                 "Exécute une requête et renvoie un identifiant et un aperçu du résultat.",
-                query="Une seule requête SELECT SQLite, éventuellement précédée de WITH.",
+                query=f"Une seule requête SELECT {sql.engine}, éventuellement précédée de WITH.",
             ),
             run_sql,
         ),

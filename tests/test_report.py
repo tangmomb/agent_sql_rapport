@@ -47,7 +47,7 @@ def test_substitution_and_number_audit(report_data: tuple[ResultStore, ChartStor
         *report_data,
     )
     assert report.title == "Analyse Ponctuel"
-    assert report.summary == "3500 commandes, soit un taux de 12.5 %."
+    assert report.summary == "3500 commandes, soit un taux de 12,5 %."
     assert report.sections[0].text.endswith("Le taux manquant est non renseigné.")
     assert report.sections[0].table is report_data[0].get("r1")
     assert report.audit.numeric_references == 4
@@ -88,7 +88,7 @@ def test_reference_uses_the_exact_sql_column_name(
         prepare_report(draft, *report_data)
 
     draft["summary"] = f"Le retard moyen est de {{{{{result_id}.Retard [jours][0]}}}}."
-    assert prepare_report(draft, *report_data).summary == "Le retard moyen est de 10.5."
+    assert prepare_report(draft, *report_data).summary == "Le retard moyen est de 10,5."
 
 
 @pytest.mark.parametrize(
@@ -188,7 +188,7 @@ def test_pdf_embeds_chart_displays_prose_as_text_and_marks_warnings(
 
 
 def test_pdf_creation(tmp_path: Path, report_data: tuple[ResultStore, ChartStore]) -> None:
-    renderer = PdfRenderer()
+    renderer = PdfRenderer(source="Données rag_ionis", theme="ionis")
     results, _ = report_data
     table_id = results.add(
         SqlResult(
@@ -206,17 +206,28 @@ def test_pdf_creation(tmp_path: Path, report_data: tuple[ResultStore, ChartStore
         *report_data,
     )
     output = tmp_path / "sortie" / "rapport.pdf"
-    assert renderer.write(report, output) == output
+    question = "Comment évoluent les délais ?\nCompare les cas < 10 jours & les autres."
+    assert renderer.write(report, output, question=question) == output
     data = output.read_bytes()
     assert data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF")
     assert list(output.parent.iterdir()) == [output]
     pdf = PdfReader(output)
     assert len(pdf.pages) >= 2
     page_text = [page.extract_text() for page in pdf.pages]
+    # La typographie peut ajouter des retours à la ligne dans la demande.
+    first_page = " ".join(page_text[0].split())
+    normalized_question = " ".join(question.split())
+    assert "Votre demande initiale : " + normalized_question in first_page
+    assert first_page.index(normalized_question) < first_page.index("Synthèse")
+    assert "Délais et avis" not in "\n".join(page_text)
+    assert pdf.metadata.title == "Délais et avis"
     assert "São Paulo" in page_text[0]
-    assert all("libelle" in page for page in page_text)
-    assert f"1 / {len(pdf.pages)}" in page_text[0]
-    assert f"{len(pdf.pages)} / {len(pdf.pages)}" in page_text[-1]
+    assert all("Libelle" in page for page in page_text)
+    for number, text in enumerate(page_text, start=1):
+        assert text.count("IONIS-STM") == 1
+        assert text.count("Rapport d’analyse") == 1
+        assert text.count("Données rag_ionis") == 1
+        assert f"{number} / {len(pdf.pages)}" in text
     assert "Ligne-A-050" in page_text[-1] and "Ligne-A-051" not in "\n".join(page_text)
     assert "50 premières lignes sur 60." in page_text[-1]
 

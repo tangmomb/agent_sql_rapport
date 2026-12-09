@@ -3,12 +3,14 @@
 import argparse
 import sys
 from collections.abc import Sequence
+from contextlib import ExitStack
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from sql_report_agent.agent.loop import AnalysisAgent, ReviseReport
+from sql_report_agent.database import load_env_file, report_database
 from sql_report_agent.llm import DEFAULT_CONSTRUCT_MODEL, construct_client
 from sql_report_agent.llm.base import LLMError, RunScopedClient
 from sql_report_agent.llm.mistral import DEFAULT_REVIEW_MODEL, MistralClient
@@ -17,7 +19,6 @@ from sql_report_agent.llm.openai import TERRA_MODEL, OpenAIClient
 from sql_report_agent.render.pdf import PdfError, PdfRenderer
 from sql_report_agent.render.review import review_pdf
 from sql_report_agent.tools.report import PreparedReport
-from sql_report_agent.tools.sql import SqlTools
 from sql_report_agent.tracing import append_event, replay_run
 
 
@@ -37,7 +38,7 @@ def _review_and_revise(
     visual_judge = judge.for_run(f"{trace.parent.name}-judge")
     if data_reviewed:
         print("Synthèse vérifiée par le juge des données.")
-    renderer.write(initial, output)
+    renderer.write(initial, output, question=question)
     append_event(
         trace,
         "pdf_written",
@@ -59,7 +60,7 @@ def _review_and_revise(
         try:
             with TemporaryDirectory(prefix=".revision-", dir=output.parent) as directory:
                 draft = Path(directory) / output.name
-                renderer.write(candidate, draft)
+                renderer.write(candidate, draft, question=question)
                 check = review_pdf(draft, trace, question, visual_judge, model, revision=True)
                 if check is not None and check.approved:
                     draft.replace(output)
@@ -96,13 +97,15 @@ def report(argv: Sequence[str] | None = None) -> None:
         default=DEFAULT_CONSTRUCT_MODEL,
         help="Modèle de Construct (par défaut, %(default)s).",
     )
-    parser.add_argument("--db", type=Path, default=Path("data/olist.db"))
+    parser.add_argument(
+        "--db", type=Path, help="Fichier SQLite pour reproduire les rapports Olist."
+    )
     parser.add_argument("--runs-dir", type=Path, default=Path("runs"))
     parser.add_argument(
         "--max-steps", type=int, default=12, help="Nombre maximal de tours avant relecture."
     )
     parser.add_argument(
-        "--review-data", action="store_true", help="Vérifier la synthèse dans SQLite avant le PDF."
+        "--review-data", action="store_true", help="Vérifier la synthèse dans la base avant le PDF."
     )
     parser.add_argument(
         "--review-pdf", action="store_true", help="Relire le PDF et tenter une correction visuelle."
@@ -117,11 +120,20 @@ def report(argv: Sequence[str] | None = None) -> None:
         parser.error("La demande doit contenir du texte.")
     if args.out.suffix.lower() != ".pdf":
         parser.error("--out doit désigner un fichier .pdf.")
-    if not args.db.is_file():
-        parser.error(f"Base SQLite absente ({args.db}). Lancer make setup.")
     started_at = perf_counter()
+    resources = ExitStack()
     try:
-        renderer = PdfRenderer()
+        env_file = Path(".env")
+        if env_file.is_file():
+            load_env_file(env_file)
+        sql = resources.enter_context(report_database(args.db))
+        if args.db is None:
+            sql.list_tables()
+        renderer = (
+            PdfRenderer(source="Données rag_ionis", theme="ionis")
+            if args.db is None
+            else PdfRenderer()
+        )
         client = construct_client(args.model)
         judge: RunScopedClient | None = None
         if args.review_pdf or args.review_data:
@@ -137,7 +149,7 @@ def report(argv: Sequence[str] | None = None) -> None:
             )
         agent = AnalysisAgent(
             client,
-            sql=SqlTools(args.db),
+            sql=sql,
             max_steps=args.max_steps,
             runs_dir=args.runs_dir,
         )
@@ -162,7 +174,7 @@ def report(argv: Sequence[str] | None = None) -> None:
         if finalize is None:
             if args.review_data:
                 print("Synthèse vérifiée par le juge des données.")
-            renderer.write(result.report, args.out)
+            renderer.write(result.report, args.out, question=args.question)
             append_event(
                 result.trace_path,
                 "pdf_written",
@@ -171,6 +183,8 @@ def report(argv: Sequence[str] | None = None) -> None:
             )
     except (LLMError, OSError, PdfError, ValueError) as error:
         parser.exit(1, f"Rapport impossible : {error}\n")
+    finally:
+        resources.close()
     print(f"PDF créé : {args.out.resolve()}\nTrace : {result.run_id}")
 
 

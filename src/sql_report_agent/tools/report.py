@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
+from sql_report_agent.formatting import french_value
 from sql_report_agent.store import ResultStore
 from sql_report_agent.tools.charts import Chart, ChartStore
 from sql_report_agent.tools.sql import SqlResult, SqlValue
@@ -148,7 +149,8 @@ class _Prose:
             self.result_ids[result_id] = None
             self.references[result_id, column, row_index] = None
             self.numeric_references += int(_decimal(value) is not None)
-            formatted = format_value(value)
+            # Même écriture que dans les tableaux du PDF : « 21 145 », « 06/12/2026 ».
+            formatted = french_value(value, column=column) or format_value(value)
             if len(formatted) > 300:
                 raise ReportError(f"{field} : {match[0]} est trop long pour le texte du rapport.")
             output.append(formatted)

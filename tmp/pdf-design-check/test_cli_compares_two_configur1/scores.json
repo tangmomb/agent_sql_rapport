@@ -1,0 +1,142 @@
+{
+  "mode": "live",
+  "complete": true,
+  "corpus_sha256": "c77e3acbefb62eee9960c67d172962d9622dcb14b37b78504ba6a9b1748e6ec8",
+  "database": "E:\\cooking\\agent_sql_rapport\\tmp\\pdf-design-check\\test_cli_compares_two_configur1\\fixture.db",
+  "reference_summary": {
+    "cases": 1,
+    "passed": 1,
+    "trap_cases": 0,
+    "passed_traps": 0
+  },
+  "reference_checks": [
+    {
+      "id": "sample",
+      "passed": true,
+      "trap": false,
+      "actual_rows": [
+        [
+          2
+        ]
+      ],
+      "naive_rows": null,
+      "error": null
+    }
+  ],
+  "configurations": [
+    {
+      "configuration": {
+        "name": "A",
+        "model": "gpt-6-luna",
+        "max_steps": 12,
+        "pricing": {
+          "input_usd_per_million": 0.15,
+          "output_usd_per_million": 0.6,
+          "cached_input_usd_per_million": null
+        }
+      },
+      "summary": {
+        "cases": 1,
+        "completed_reports": 1,
+        "correct_results": 1,
+        "result_accuracy": 1.0,
+        "trap_cases": 0,
+        "correct_traps": 0,
+        "trap_accuracy": null,
+        "reports_with_figures": 1,
+        "supported_figures": 1,
+        "total_figures": 1,
+        "figure_fidelity": 1.0,
+        "mean_steps": 2,
+        "total_tokens": 100,
+        "estimated_cost_usd": 2.4e-05,
+        "median_latency_ms": 2.0385999996506143
+      },
+      "cases": [
+        {
+          "id": "sample",
+          "status": "completed",
+          "correct": true,
+          "trap": false,
+          "matched_result_ids": [
+            "r1"
+          ],
+          "report_result_ids": [
+            "r1"
+          ],
+          "supported_numbers": 1,
+          "total_numbers": 1,
+          "steps": 2,
+          "tool_calls": 2,
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100,
+          "estimated_cost_usd": 2.4e-05,
+          "latency_ms": 2.0385999996506143,
+          "run_id": "5cae0183c59f43db88b75f842e2aa190",
+          "trace_path": "E:\\cooking\\agent_sql_rapport\\tmp\\pdf-design-check\\test_cli_compares_two_configur1\\traces\\5cae0183c59f43db88b75f842e2aa190\\trace.jsonl",
+          "error": null,
+          "unmatched_results": [],
+          "figure_fidelity": 1.0
+        }
+      ]
+    },
+    {
+      "configuration": {
+        "name": "B",
+        "model": "gpt-6.2-sol",
+        "max_steps": 12,
+        "pricing": {
+          "input_usd_per_million": 0.3,
+          "output_usd_per_million": 1.2,
+          "cached_input_usd_per_million": null
+        }
+      },
+      "summary": {
+        "cases": 1,
+        "completed_reports": 1,
+        "correct_results": 1,
+        "result_accuracy": 1.0,
+        "trap_cases": 0,
+        "correct_traps": 0,
+        "trap_accuracy": null,
+        "reports_with_figures": 1,
+        "supported_figures": 1,
+        "total_figures": 1,
+        "figure_fidelity": 1.0,
+        "mean_steps": 2,
+        "total_tokens": 100,
+        "estimated_cost_usd": 4.8e-05,
+        "median_latency_ms": 1.609999999345746
+      },
+      "cases": [
+        {
+          "id": "sample",
+          "status": "completed",
+          "correct": true,
+          "trap": false,
+          "matched_result_ids": [
+            "r1"
+          ],
+          "report_result_ids": [
+            "r1"
+          ],
+          "supported_numbers": 1,
+          "total_numbers": 1,
+          "steps": 2,
+          "tool_calls": 2,
+          "prompt_tokens": 80,
+          "completion_tokens": 20,
+          "total_tokens": 100,
+          "estimated_cost_usd": 4.8e-05,
+          "latency_ms": 1.609999999345746,
+          "run_id": "3c9ab783618a4d1db6d764a1bca31736",
+          "trace_path": "E:\\cooking\\agent_sql_rapport\\tmp\\pdf-design-check\\test_cli_compares_two_configur1\\traces\\3c9ab783618a4d1db6d764a1bca31736\\trace.jsonl",
+          "error": null,
+          "unmatched_results": [],
+          "figure_fidelity": 1.0
+        }
+      ]
+    }
+  ]
+}

@@ -2,12 +2,12 @@
 
 import math
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
-from typing import NotRequired, TypedDict
+from typing import ClassVar, NotRequired, TypedDict
 
 from sqlglot import exp, parse, tokenize
 from sqlglot.errors import SqlglotError
@@ -78,28 +78,28 @@ class SqlResult:
         )
 
 
-def validate_query(query: str) -> None:
+def validate_query(query: str, *, dialect: str = "sqlite") -> None:
     if len(query.encode("utf-8")) > MAX_QUERY_BYTES:
         raise SqlToolError("Requête SQL trop longue.")
     if "\x00" in query:
         raise SqlToolError("La requête SQL contient un caractère NUL.")
     try:
-        tokens = tokenize(query, read="sqlite")
+        tokens = tokenize(query, read=dialect)
         statements = [
-            node for node in parse(query, read="sqlite") if not isinstance(node, exp.Semicolon)
+            node for node in parse(query, read=dialect) if not isinstance(node, exp.Semicolon)
         ]
     except (SqlglotError, RecursionError) as error:
-        raise SqlToolError("Fournir une seule requête SELECT SQLite valide.") from error
+        raise SqlToolError("Fournir une seule requête SELECT valide.") from error
 
     if not tokens or tokens[0].token_type not in {TokenType.SELECT, TokenType.WITH}:
         raise SqlToolError("Seules les requêtes SELECT ou WITH … SELECT sont autorisées.")
     if len(statements) != 1:
-        raise SqlToolError("Fournir une seule requête SELECT SQLite valide.")
+        raise SqlToolError("Fournir une seule requête SELECT valide.")
     (statement,) = statements
     if not isinstance(statement, (exp.Select, exp.SetOperation)) or statement.find(
-        exp.DML, exp.DDL, exp.Into, exp.Command, exp.Pragma
+        exp.DML, exp.DDL, exp.Into, exp.Command, exp.Pragma, exp.Lock
     ):
-        raise SqlToolError("Fournir une seule requête SELECT SQLite en lecture seule.")
+        raise SqlToolError("Fournir une seule requête SELECT en lecture seule.")
 
 
 def authorize_read(
@@ -145,6 +145,7 @@ def column_type(values: set[type]) -> str:
 
 @dataclass(frozen=True, slots=True)
 class SqlTools:
+    engine: ClassVar[str] = "SQLite"
     db_path: Path = Path("data/olist.db")
     timeout_seconds: float = 5.0
     max_rows: int = 10_000
@@ -266,26 +267,38 @@ class SqlTools:
         with self._connect() as db:
             db.set_authorizer(authorize_read)
             cursor = db.execute(query)
-            columns = tuple(column[0] for column in cursor.description)
-            if len(set(columns)) != len(columns):
-                raise SqlToolError("Les noms de colonnes doivent être uniques. Ajouter des alias.")
-            rows: list[SqlRow] = []
-            types: list[set[type]] = [set() for _ in columns]
-            result_bytes = 0
-            for raw_row in cursor:
-                if len(rows) >= self.max_rows:
-                    raise SqlToolError(
-                        f"Résultat au-delà de {self.max_rows} lignes. "
-                        "Filtrer, agréger ou ajouter un LIMIT explicite."
-                    )
-                row = tuple(map(checked_value, raw_row))
-                for observed, value in zip(types, row, strict=True):
-                    result_bytes += 32 + (
-                        len(value.encode("utf-8")) if isinstance(value, str) else 0
-                    )
-                    if value is not None:
-                        observed.add(type(value))
-                if result_bytes > self.max_result_bytes:
-                    raise SqlToolError("Résultat trop volumineux. Réduire les lignes ou colonnes.")
-                rows.append(row)
-            return SqlResult(columns, tuple(map(column_type, types)), tuple(rows))
+            return collect_result(
+                tuple(column[0] for column in cursor.description),
+                cursor,
+                self.max_rows,
+                self.max_result_bytes,
+            )
+
+
+def collect_result(
+    columns: tuple[str, ...],
+    raw_rows: Iterable[tuple[object, ...]],
+    max_rows: int,
+    max_result_bytes: int,
+    convert: Callable[[object], SqlValue] = checked_value,
+) -> SqlResult:
+    if len(set(columns)) != len(columns):
+        raise SqlToolError("Les noms de colonnes doivent être uniques. Ajouter des alias.")
+    rows: list[SqlRow] = []
+    types: list[set[type]] = [set() for _ in columns]
+    result_bytes = 0
+    for raw_row in raw_rows:
+        if len(rows) >= max_rows:
+            raise SqlToolError(
+                f"Résultat au-delà de {max_rows} lignes. "
+                "Filtrer, agréger ou ajouter un LIMIT explicite."
+            )
+        row = tuple(map(convert, raw_row))
+        for observed, value in zip(types, row, strict=True):
+            result_bytes += 32 + (len(value.encode("utf-8")) if isinstance(value, str) else 0)
+            if value is not None:
+                observed.add(type(value))
+        if result_bytes > max_result_bytes:
+            raise SqlToolError("Résultat trop volumineux. Réduire les lignes ou colonnes.")
+        rows.append(row)
+    return SqlResult(columns, tuple(map(column_type, types)), tuple(rows))

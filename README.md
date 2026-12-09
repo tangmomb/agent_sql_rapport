@@ -1,18 +1,18 @@
 # Agent d’analyse SQL et de génération de rapports PDF
 
-Pose une question sur les commandes Olist. Le projet produit un PDF avec une
+Pose une question sur les vidéos YouTube de `rag_ionis`. Le projet produit un PDF avec une
 synthèse, des tableaux et, si la question s’y prête, des graphiques. Construct
-choisit les requêtes et rédige le rapport avec GPT-6 Luna par défaut. SQLite
+choisit les requêtes et rédige le rapport avec GPT-6 Luna par défaut. PostgreSQL
 calcule les chiffres, puis Python les insère dans le document.
 
 ## Le projet en quatre étapes
 
 | Étape | Entrée | Sortie |
 | --- | --- | --- |
-| **Préparer** | Le ZIP Olist déposé dans `data/raw/` | Une base SQLite et son dictionnaire dans `data/` |
-| **Analyser** | Ta question et la base locale | Des résultats SQL en mémoire et des aperçus transmis à Construct |
+| **Connecter** | Le rôle analytique PostgreSQL et l’accès SSH à Contabo | Une connexion à `rag_ionis` en lecture seule |
+| **Analyser** | Ta question et les tables accessibles | Des résultats SQL en mémoire et des aperçus transmis à Construct |
 | **Produire** | Le brouillon proposé par Construct et les résultats SQL | Un rapport validé, un PDF et une trace locale |
-| **Évaluer** | Les 30 questions de référence et leurs réponses attendues | Un tableau de scores et un fichier JSON par campagne |
+| **Évaluer** | Les 30 questions de référence sur Olist et leurs réponses attendues | Un tableau de scores et un fichier JSON par campagne |
 
 Pour suivre un cas concret, lis [le parcours d’une question](#parcours-dune-question).
 Pour retrouver les composants dans le dépôt, consulte
@@ -61,11 +61,10 @@ disponibles dans l’explorateur du Studio.
 ## Générer un rapport
 
 Ouvre un terminal à la racine du projet, dans le dossier qui contient ce README.
-Si `data/olist.db` et le fichier `.env` renseigné sont déjà disponibles,
-lance directement cette commande.
+Après avoir renseigné `.env`, lance directement cette commande.
 
 ```powershell
-uv run --locked --env-file .env report "Analyse les délais de livraison et leur relation avec les avis en 2017." --out rapport.pdf
+uv run --locked report "Quelles vidéos ont le plus de vues d’après leur dernier relevé ?" --out rapport.pdf
 ```
 
 Le terminal affiche le chemin du PDF et l’identifiant de la trace. Le fichier
@@ -73,7 +72,7 @@ Le terminal affiche le chemin du PDF et l’identifiant de la trace. Le fichier
 utilise `Invoke-Item .\rapport.pdf`.
 
 Ajoute `--review-data` pour vérifier la synthèse avant le rendu du PDF. Le juge
-reçoit la demande et les requêtes d’origine. Il peut interroger SQLite en lecture
+reçoit la demande et les requêtes d’origine. Il peut interroger PostgreSQL en lecture
 seule et transmettre une preuve à Construct. L’agent tente une correction, puis
 fait vérifier la nouvelle synthèse. La livraison exige un verdict positif quand
 cette option est activée.
@@ -105,25 +104,27 @@ et les limites de tokens de leur fournisseur. La commande
 
 ### Première installation sur Linux ou Windows
 
-1. **Prépare la base.** Avec Python 3.11 ou plus récent et `uv`, télécharge
-   manuellement le ZIP Olist et dépose-le dans `data/raw/`. Laisse une seule
-   archive `.zip` dans ce dossier.
-   [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+1. **Installe les dépendances.** Utilise Python 3.11 ou plus récent et `uv`.
 
    ```powershell
    uv sync --locked
-   uv run --locked python scripts/setup_db.py
    ```
 
-   `uv` crée le dossier `.venv` à partir de `uv.lock`. L’import génère
-   `data/olist.db` et `data/data_dictionary.md`. La commande `make setup` lance
-   le même import si GNU Make est disponible.
-
-2. **Renseigne les clés API.** Si `.env` n’existe pas encore, crée-le avec
+2. **Renseigne la configuration locale.** Si `.env` n’existe pas encore, crée-le avec
    `cp .env.example .env` sous Linux ou `Copy-Item .env.example .env` sous
    PowerShell. Renseigne `OPENAI_API_KEY` pour Construct et les juges par défaut.
    Ajoute `MISTRAL_API_KEY` si tu choisis un modèle hébergé par Mistral.
-   Git ignore ce fichier. `--env-file .env` charge les clés pour la commande.
+   Renseigne `REPORT_DATABASE_URL` avec le rôle `rag_ionis_analytics`.
+   Avec `REPORT_SSH_HOST=contabo`, le projet ouvre un tunnel par rapport
+   vers le port PostgreSQL sur le VPS. L’alias SSH doit fonctionner avec une clé
+   et une empreinte d’hôte déjà connue. Git ignore `.env`.
+
+### Rejouer les rapports et évaluations Olist
+
+Dépose le ZIP Olist dans `data/raw/` et lance `uv run --locked python scripts/setup_db.py`
+pour recréer `data/olist.db` et son dictionnaire. Ajoute `--db data/olist.db` à
+la commande `report` pour utiliser ce jeu de données. Le benchmark utilise déjà
+ce fichier par défaut. [Jeu de données Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 
 Sur un VPS, utilise `uv sync --locked --no-dev` pour installer les seules
 dépendances d’exécution. Ajoute aussi `--no-dev` aux commandes `uv run`
@@ -139,7 +140,8 @@ des modèles utilise l’API.
 | Message ou symptôme | Étape à vérifier |
 | --- | --- |
 | PowerShell ne reconnaît pas `uv` | Si `uv` est installé comme module de Python 3.13, remplace `uv` par `py -3.13 -m uv` dans les commandes. |
-| Base SQLite absente | Depuis la racine, exécute la commande d’import de l’étape 1 et vérifie que `data/olist.db` a été créé. |
+| Connexion à PostgreSQL impossible | Vérifie l’accès avec `ssh contabo` et la configuration de `REPORT_DATABASE_URL` dans `.env`. |
+| Base SQLite absente | Recrée `data/olist.db` avec la commande d’import Olist. |
 | `OPENAI_API_KEY` est absente | Renseigne la clé dans `.env` et lance la commande avec `--env-file .env`. |
 | `MISTRAL_API_KEY` est absente | Vérifie que la ligne dans `.env` contient une valeur et que la commande inclut `--env-file .env`. |
 
@@ -178,7 +180,7 @@ Les tableaux et graphiques sont construits à partir du
 résultat complet conservé localement, y compris quand l’aperçu donné au modèle
 s’arrête après cinq lignes.
 
-## Données et licence
+## Données et licence Olist
 
 Olist publie son jeu de données brésilien pour la période 2016–2018 sous
 **CC BY-NC-SA 4.0**. Cette licence prévoit l’attribution, l’usage non commercial
@@ -217,10 +219,10 @@ exacts entre les tables.
 ```mermaid
 flowchart LR
     CLI["Demande en langage naturel"] --> Agent["Boucle Python"]
-    Agent -->|"Messages et outils"| LLM["LLMClient / API Mistral"]
+    Agent -->|"Messages et outils"| LLM["LLMClient"]
     LLM -->|"Appels de fonctions"| Agent
     Agent -->|"Outils de données"| SQL["Schéma et SQL"]
-    SQL -->|"Lecture seule"| DB[("SQLite Olist")]
+    SQL -->|"Lecture seule via SSH"| DB[("PostgreSQL rag_ionis")]
     SQL -->|"Résultat complet"| Store[("ResultStore en mémoire")]
     SQL -->|"Identifiant et aperçu"| Agent
     Agent -->|"create_chart"| Chart["Matplotlib"]
@@ -248,7 +250,7 @@ transmet un rapport validé au moteur PDF.
 | Choix | Raison |
 | --- | --- |
 | `LLMClient` et boucle Python | Tester les appels successifs avec un client scripté et isoler l’adaptateur HTTP Mistral. |
-| AST SQLGlot et connexion SQLite en lecture seule | Combiner la validation d’un unique `SELECT` ou `WITH … SELECT`, l’autorisation SQLite et les limites d’exécution. |
+| AST SQLGlot et transaction en lecture seule | Valider un unique `SELECT` ou `WITH … SELECT` et exécuter la requête avec les droits du rôle analytique et des limites de résultat. |
 | `ResultStore` et aperçu borné | Garder localement les lignes complètes pour les tableaux et graphiques. Le modèle reçoit l’identifiant, les colonnes, les types, le nombre de lignes et jusqu’à cinq exemples. |
 | Références numériques | Résoudre `{{r1.total[0]}}` depuis la première ligne de la colonne `total`. La validation refuse les nombres saisis directement dans le texte. |
 | Matplotlib et ReportLab | Générer les graphiques PNG, mettre en page le rapport validé et écrire le PDF. |
@@ -258,7 +260,8 @@ transmet un rapport validé au moteur PDF.
 
 | Si tu veux comprendre… | Commence ici |
 | --- | --- |
-| Comment le ZIP devient une base | [Import des CSV](scripts/setup_db.py), puis [schéma SQLite](scripts/olist_schema.sql). |
+| Comment le projet accède à rag_ionis | [Configuration et tunnel SSH](src/sql_report_agent/database.py), puis [outils PostgreSQL](src/sql_report_agent/tools/postgres.py). |
+| Comment le ZIP Olist devient une base | [Import des CSV](scripts/setup_db.py), puis [schéma SQLite](scripts/olist_schema.sql). |
 | Ce que lance la commande `report` | [CLI](src/sql_report_agent/cli.py), puis `AnalysisAgent.run_report()` dans [la boucle](src/sql_report_agent/agent/loop.py). |
 | Comment Python et Mistral dialoguent | [Contrat LLMClient](src/sql_report_agent/llm/base.py) et [adaptateur HTTP Mistral](src/sql_report_agent/llm/mistral.py). |
 | Comment un appel d’outil est exécuté | [Outils exposés](src/sql_report_agent/tools/registry.py), [validation SQL](src/sql_report_agent/tools/sql.py) et [stockage des résultats](src/sql_report_agent/store.py). |

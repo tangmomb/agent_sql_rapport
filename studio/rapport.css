@@ -1,6 +1,6 @@
 .report-page {
   min-height: 100svh;
-  background: radial-gradient(ellipse at 50% 26%, #121b18 0%, var(--bg) 55%);
+  background: radial-gradient(ellipse at 50% 26%, var(--ionis-red-surface) 0%, var(--bg) 55%);
 }
 
 .report-main {
@@ -25,14 +25,14 @@
   padding: 9px 13px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: #16231f;
+  background: var(--ionis-red-surface);
   font-size: .86rem;
   line-height: 1.4;
   text-align: left;
 }
 .report-suggestion-list button:hover:not(:disabled) {
-  border-color: var(--green);
-  background: #20352e;
+  border-color: var(--ionis-red-light);
+  background: var(--ionis-red-surface-up);
 }
 
 @media (max-width: 550px) {
@@ -50,7 +50,7 @@
 }
 
 .report-form label { color: var(--muted); font-size: .85rem; font-weight: 600; }
-.report-form:focus-within { border-color: var(--green); }
+.report-form:focus-within { border-color: var(--ionis-red-light); }
 .report-form textarea {
   width: 100%;
   min-height: 84px;
@@ -74,13 +74,13 @@
   padding: 8px 15px;
   border: 0;
   border-radius: 24px;
-  background: var(--green);
-  color: #10231d;
+  background: var(--ionis-red);
+  color: #fff;
   font-size: .9rem;
   font-weight: 700;
 }
 
-.report-submit:hover:not(:disabled), .report-download:hover { background: #99ecd6; }
+.report-submit:hover:not(:disabled), .report-download:hover { background: var(--ionis-red-hover); }
 .report-result { display: grid; gap: 20px; }
 .report-question {
   justify-self: end;
@@ -90,7 +90,7 @@
   margin: 0;
   padding: 13px 17px;
   border-radius: 20px 20px 5px 20px;
-  background: #23342e;
+  background: var(--ionis-red-surface-up);
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -102,8 +102,8 @@
 .report-loader {
   flex: 0 0 15px;
   height: 15px;
-  border: 2px solid #6bdcbf40;
-  border-top-color: var(--green);
+  border: 2px solid #ff858940;
+  border-top-color: var(--ionis-red-light);
   border-radius: 50%;
 }
 

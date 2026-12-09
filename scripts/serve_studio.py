@@ -9,7 +9,7 @@ from contextlib import suppress
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from mimetypes import guess_type
-from os import environ, fstat
+from os import fstat
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
@@ -17,6 +17,7 @@ from threading import Lock
 from urllib.parse import unquote, urlsplit
 
 from sql_report_agent.cli import report
+from sql_report_agent.database import load_env_file
 
 ROOT = Path(__file__).resolve().parents[1]
 STUDIO_FILES = {
@@ -121,8 +122,6 @@ class StudioHandler(BaseHTTPRequestHandler):
                         [
                             "--out",
                             str(output),
-                            "--db",
-                            str(ROOT / "data" / "olist.db"),
                             "--runs-dir",
                             str(ROOT / "runs"),
                             "--",
@@ -154,17 +153,6 @@ class StudioHandler(BaseHTTPRequestHandler):
             copyfileobj(file, self.wfile)
 
 
-def _load_env_file(path: Path) -> None:
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        match = re.fullmatch(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)", line)
-        if not match:
-            continue
-        name, value = match.groups()
-        quoted = re.fullmatch(r"(['\"])(.*?)\1\s*(?:#.*)?", value)
-        value = quoted[2] if quoted else re.split(r"\s+#", value, maxsplit=1)[0].rstrip()
-        environ.setdefault(name, value)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
@@ -172,7 +160,7 @@ def main() -> None:
     parser.add_argument("--open-browser", action="store_true", help="Ouvrir la page de demande.")
     args = parser.parse_args()
     if args.env_file is not None:
-        _load_env_file(args.env_file)
+        load_env_file(args.env_file)
     with ThreadingHTTPServer(("127.0.0.1", args.port), StudioHandler) as server:
         url = f"http://127.0.0.1:{server.server_port}/studio/rapport.html"
         print(f"Studio : {url}", flush=True)
